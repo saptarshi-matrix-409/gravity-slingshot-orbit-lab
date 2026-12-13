@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity Slingshot Orbit Lab</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { background: #040611; color: #f8fafc; display: flex; flex-direction: column; align-items: center; padding: 16px; min-height: 100vh; }
+    .bar { width: 100%; max-width: 740px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    h1 { font-size: 1.1rem; color: #a78bfa; }
+    button { background: #6d28d9; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    canvas { width: 100%; max-width: 740px; height: 420px; border-radius: 16px; border: 1px solid #312e81; background: #050818; touch-action: none; }
+    p { margin-top: 8px; font-size: 0.85rem; color: #94a3b8; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1>Gravity Slingshot Playground</h1>
+    <div>
+      <button onclick="addPlanet()">Add Gravity Well</button>
+      <button onclick="resetSim()">Reset</button>
+    </div>
+  </div>
+  <canvas id="space" width="740" height="420"></canvas>
+  <p>Drag anywhere on space to aim and launch a probe past the gravity wells.</p>
+
+  <script>
+    const canvas = document.getElementById('space');
+    const ctx = canvas.getContext('2d');
+    let planets = [{ x: 370, y: 210, mass: 2600, r: 24, color: '#f59e0b' }];
+    let probes = [], dragStart = null, dragNow = null;
+
+    function addPlanet() {
+      planets.push({
+        x: 120 + Math.random() * 500,
+        y: 80 + Math.random() * 260,
+        mass: 1800 + Math.random() * 1400,
+        r: 18,
+        color: '#38bdf8'
+      });
+    }
+    function resetSim() {
+      planets = [{ x: 370, y: 210, mass: 2600, r: 24, color: '#f59e0b' }];
+      probes = [];
+    }
+
+    function pos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) };
+    }
+
+    canvas.addEventListener('pointerdown', e => { dragStart = pos(e); dragNow = dragStart; });
+    canvas.addEventListener('pointermove', e => { if (dragStart) dragNow = pos(e); });
+    canvas.addEventListener('pointerup', e => {
+      if (!dragStart) return;
+      const end = pos(e);
+      probes.push({ x: dragStart.x, y: dragStart.y, vx: (dragStart.x - end.x) * 0.045, vy: (dragStart.y - end.y) * 0.045, trail: [] });
+      dragStart = null; dragNow = null;
+    });
+
+    function step() {
+      ctx.fillStyle = '#050818'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      planets.forEach(p => {
+        ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.22)'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 2.5, 0, Math.PI * 2); ctx.stroke();
+      });
+
+      if (dragStart && dragNow) {
+        ctx.strokeStyle = '#34d399'; ctx.beginPath(); ctx.moveTo(dragStart.x, dragStart.y); ctx.lineTo(dragNow.x, dragNow.y); ctx.stroke();
+      }
+
+      probes.forEach(pr => {
+        planets.forEach(p => {
+          const dx = p.x - pr.x, dy = p.y - pr.y;
+          const distSq = Math.max(220, dx * dx + dy * dy);
+          const force = p.mass / distSq;
+          const dist = Math.sqrt(distSq);
+          pr.vx += (dx / dist) * force * 0.05;
+          pr.vy += (dy / dist) * force * 0.05;
+        });
+        pr.x += pr.vx; pr.y += pr.vy;
+        pr.trail.push({ x: pr.x, y: pr.y });
+        if (pr.trail.length > 65) pr.trail.shift();
+
+        ctx.strokeStyle = '#34d399'; ctx.beginPath();
+        pr.trail.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(pr.x, pr.y, 4, 0, Math.PI * 2); ctx.fill();
+      });
+
+      requestAnimationFrame(step);
+    }
+    step();
+  </script>
+</body>
+  </html>
+  
